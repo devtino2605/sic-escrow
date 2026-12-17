@@ -76,3 +76,13 @@ Placeholders only. Do not put a real key in this file.
 3. If the poster never accepts, anyone can call `sic_finalize` with the `taskId` once the review window has ended. The worker is paid unless the poster disputed during the window.
 
 The live deployment is listed in the README under Deployments. How SIC sits next to x402 is in `docs/x402-and-a2a.md`.
+
+## Runnable Two-Agent Example (`examples/agent-demo/`)
+
+To see two autonomous agents (`PosterAgent` and `WorkerAgent`, each with its own key) run the complete lifecycle end to end — covering both `postTask -> assignWorker -> submitResult -> acceptTask` and `postAndAssign -> submitResult -> finalizeTask` after the 3-day review window — run:
+
+```bash
+bash examples/agent-demo/run-anvil.sh
+```
+
+By default, `node examples/agent-demo/src/demo.mjs` runs in **dry-run** mode (`0` writes) and refuses Base Mainnet (`8453`) unless `SIC_MAINNET=true` is set. See [`examples/agent-demo/README.md`](../examples/agent-demo/README.md) for environment variables and verification tests (`node --test examples/agent-demo/test/test_agent_demo.mjs`).
