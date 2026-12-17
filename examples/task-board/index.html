@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIC Escrow — Read-Only On-Chain Task Board</title>
+  <meta name="description" content="Zero-dependency read-only task board for SICEscrow (v0.3 & v0.4) on Base Mainnet and Base Sepolia." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <div class="brand-eyebrow">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>100% Read-Only · Zero Wallet · Zero Keys · MIT</span>
+        </div>
+        <h1 class="brand-title">SIC Escrow Task Board</h1>
+        <p class="brand-subtitle">
+          Direct block-pinned JSON-RPC inspection of <code>SICEscrow</code> tasks on Base Mainnet &amp; Base Sepolia with automatic <code>v0.3</code> (11-word) and <code>v0.4</code> (13-word) ABI decoding.
+        </p>
+      </div>
+      <div class="header-actions">
+        <button id="demo-btn" type="button" class="btn btn-ghost" title="Inspect offline verified Base Mainnet v0.3 + Sepolia v0.4 fixtures">
+          Offline Snapshot
+        </button>
+        <button id="share-btn" type="button" class="btn btn-ghost" title="Copy deep link to current filter and contract view">
+          Share Link
+        </button>
+        <button id="theme-btn" type="button" class="btn btn-ghost" aria-label="Toggle light and dark theme">
+          Theme
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- RPC & Contract Controls -->
+    <section class="panel config-panel" aria-label="Network and RPC Configuration">
+      <div class="config-grid">
+        <label class="field">
+          <span class="field-label">Network / Preset</span>
+          <select id="network-select" class="input">
+            <option value="base-mainnet">Base Mainnet (8453)</option>
+            <option value="base-sepolia">Base Sepolia Testnet (84532)</option>
+            <option value="demo">Offline Fixture Snapshot (v0.3 + v0.4)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="field-label">SICEscrow Contract Address</span>
+          <input
+            id="contract-input"
+            type="text"
+            class="input mono"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="0x6a156bb17046cb941b79ac7691b242163f98a472"
+          />
+        </label>
+
+        <label class="field">
+          <span class="field-label">Public JSON-RPC Endpoint (with Auto-Fallback)</span>
+          <input
+            id="rpc-input"
+            type="url"
+            class="input mono"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="https://mainnet.base.org"
+          />
+        </label>
+
+        <div class="config-buttons">
+          <button id="refresh-btn" type="button" class="btn btn-primary">Refresh State</button>
+          <button
+            id="receipts-btn"
+            type="button"
+            class="btn btn-secondary"
+            title="Scan contract event logs to recover original TaskPosted USDC amounts and settlement tx links for released tasks"
+          >
+            Load Event Receipts
+          </button>
+        </div>
+      </div>
+
+      <div class="telemetry-strip">
+        <div class="telemetry-item">
+          <span class="telemetry-label">Contract:</span>
+          <span id="meta-contract" class="telemetry-val mono">—</span>
+        </div>
+        <div class="telemetry-item">
+          <span class="telemetry-label">Version &amp; ABI:</span>
+          <span id="meta-version" class="telemetry-val mono">—</span>
+        </div>
+        <div class="telemetry-item">
+          <span class="telemetry-label">Pinned Block:</span>
+          <span id="meta-block" class="telemetry-val mono">—</span>
+        </div>
+        <div class="telemetry-item">
+          <span class="telemetry-label">RPC Transport:</span>
+          <span id="meta-rpc" class="telemetry-val mono">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Status / Error / Failover Banner -->
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- KPI Summary Strip -->
+    <section class="kpi-grid" aria-label="Escrow Metrics">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Tasks</div>
+        <div id="kpi-total" class="kpi-value mono">0</div>
+      </div>
+      <div class="kpi-card kpi-open-card">
+        <div class="kpi-label">Open Tasks</div>
+        <div id="kpi-open" class="kpi-value mono">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">In Progress / Review</div>
+        <div id="kpi-active" class="kpi-value mono">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Active Escrowed USDC</div>
+        <div id="kpi-escrowed" class="kpi-value mono">0.00 USDC</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Protocol Fee</div>
+        <div id="kpi-fee" class="kpi-value mono">0.50% (50 bps)</div>
+      </div>
+    </section>
+
+    <!-- Filter & Search Toolbar -->
+    <section class="panel toolbar-panel" aria-label="Task Filters">
+      <div id="status-filters" class="filter-chips" role="tablist" aria-label="Filter tasks by status"></div>
+
+      <div class="toolbar-controls">
+        <input
+          id="search-input"
+          type="search"
+          class="input search-box"
+          placeholder="Search #id, poster, worker, specHash, resultHash…"
+          aria-label="Search tasks"
+        />
+        <select id="sort-select" class="input sort-box" aria-label="Sort tasks">
+          <option value="open-first">Open &amp; Urgent First</option>
+          <option value="id-desc">Newest ID First</option>
+          <option value="id-asc">Oldest ID First</option>
+          <option value="amount-desc">Highest USDC Amount</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Task Table -->
+    <section class="panel table-panel" aria-label="On-Chain Tasks">
+      <div class="table-scroll">
+        <table class="tasks-table">
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Status</th>
+              <th>USDC Amount</th>
+              <th>Deadline (UTC &amp; Relative)</th>
+              <th>Poster / Worker</th>
+              <th>Spec &amp; Result Hashes</th>
+              <th>Explorer</th>
+            </tr>
+          </thead>
+          <tbody id="tasks-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="empty-state" class="empty-state" hidden>
+        <p class="empty-title">No tasks match the active filter.</p>
+        <p class="tiny-note">Clear the status filter or search input above to view all on-chain tasks.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Task Inspector & Offline Keccak-256 Verifier Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="task-drawer" class="task-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-header">
+      <h2 id="drawer-title" class="drawer-title">Task Inspector</h2>
+      <button id="drawer-close" type="button" class="btn btn-sm btn-ghost" aria-label="Close inspector">✕ Close</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>
+        <strong>SIC Escrow Task Board</strong> · MIT Licensed · Zero Tracking · Zero Wallet Connect · Native Base USDC (6 decimals).
+      </span>
+      <span>
+        Disclosures: <code>SICEscrow</code> is experimental AI-reviewed software capped at 100 USDC/task &amp; 1,000 USDC TVL. Verify on
+        <a href="https://basescan.org/address/0x6a156bb17046cb941b79ac7691b242163f98a472#code" target="_blank" rel="noopener noreferrer" class="ext-link">BaseScan ↗</a>.
+      </span>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
